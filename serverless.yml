@@ -1,0 +1,60 @@
+service: serverless-cost-optimizer
+
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: python3.9
+  region: us-east-1
+  stage: ${opt:stage, 'dev'}
+  environment:
+    STAGE: ${self:provider.stage}
+    SERVICE_NAME: serverless-cost-optimizer
+    MARKET_SCORE: 0.949
+  
+  iamRoleStatements:
+    - Effect: Allow
+      Action:
+        - dynamodb:*
+        - cloudwatch:PutMetricData
+        - lambda:GetAccountSettings
+        - lambda:ListFunctions
+        - pricing:GetProducts
+      Resource: "*"
+
+functions:
+  api:
+    handler: src/handler.handler
+    timeout: 30
+    memorySize: 512
+    events:
+      - http:
+          path: /{proxy+}
+          method: ANY
+          cors: true
+      - http:
+          path: /
+          method: ANY
+          cors: true
+
+resources:
+  Resources:
+    CostDataTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: serverless-cost-optimizer-data-${self:provider.stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: id
+            AttributeType: S
+        KeySchema:
+          - AttributeName: id
+            KeyType: HASH
+
+plugins:
+  - serverless-python-requirements
+
+custom:
+  pythonRequirements:
+    dockerizePip: true
+    slim: true
